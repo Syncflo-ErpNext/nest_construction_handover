@@ -33,6 +33,20 @@
 		}
 	}
 
+	// Back from one of our own website pages (the PO screens' Home, even when the PO
+	// screen was opened from an email): the person was already on their own screen.
+	// The sign-in and set-password pages do not count, so signing in still lands them there.
+	function from_own_page() {
+		try {
+			if (!document.referrer) return false;
+			var ref = new URL(document.referrer);
+			if (ref.origin !== window.location.origin) return false;
+			return !/^\/(desk|app|login|update-password)(\/|$)/.test(ref.pathname);
+		} catch (e) {
+			return false;
+		}
+	}
+
 	function on_home() {
 		var r = frappe.get_route() || [];
 		if (r.length === 0 || r[0] === "" || r[0] == null) return true;
@@ -46,6 +60,7 @@
 			if (!target || !window.matchMedia(PHONE).matches || !on_home()) return;
 			done = true;
 			mark_jumped();
+			if (from_own_page()) return;
 			if (target.indexOf("/desk/") === 0) {
 				frappe.set_route(target.slice("/desk/".length).split("/"));
 			} else {

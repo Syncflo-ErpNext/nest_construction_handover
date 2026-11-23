@@ -3,15 +3,10 @@
 // Stock page (service worker /nch_sw.js); on the sign-in page the kept desk is dropped,
 // so the next person never opens the last one's desk, and the phone's "already sent to
 // my own screen" mark (nch_mobile.js) is cleared, so they land on their own screen.
-// Other website pages set that mark (see below).
 (function () {
 	try {
-		// On any other website page (the PO screens, even opened from an email) the person
-		// is already on their own screen, so Home from there shows the desk.
-		var on_desk = /^\/(desk|app)(\/|$)/.test(location.pathname);
 		try {
 			if (location.pathname === "/login") window.sessionStorage.removeItem("nch_mobile_jumped");
-			else if (!on_desk) window.sessionStorage.setItem("nch_mobile_jumped", "1");
 		} catch (e) {
 			/* storage blocked */
 		}
