@@ -4,15 +4,34 @@
 // van techs, the storeman and site managers get Van & Site Stock, approvers the
 // Approval Inbox, buyers PO Request. Admins get nothing, so they keep the home page.
 //
-// It acts once, on a fresh load that lands on the home page (sign-in, refresh, the app
-// icon). A link to anything else is left alone, and tapping Home later still shows the
-// home page, so nobody is ever locked out of the desk.
+// It acts once per app open (per browser tab), on a load that lands on the home page
+// (sign-in, the app icon). A link to anything else is left alone, and tapping Home
+// later still shows the home page, even from the PO screens, whose Home reloads the
+// site; so nobody is ever locked out of the desk. The sign-in page clears the mark
+// (nch_pwa.js), so the next person to sign in gets their own screen.
 
 (function () {
 	var PHONE = "(max-width: 767px)";
 	var WINDOW_MS = 3000; // only during the first few seconds after the desk loads
+	var JUMPED = "nch_mobile_jumped"; // sessionStorage: already sent there in this tab
 	var loaded_at = Date.now();
 	var done = false;
+
+	function jumped() {
+		try {
+			return window.sessionStorage.getItem(JUMPED) === "1";
+		} catch (e) {
+			return false;
+		}
+	}
+
+	function mark_jumped() {
+		try {
+			window.sessionStorage.setItem(JUMPED, "1");
+		} catch (e) {
+			/* storage blocked: it then acts on every load, as before */
+		}
+	}
 
 	function on_home() {
 		var r = frappe.get_route() || [];
@@ -22,10 +41,11 @@
 
 	function go() {
 		try {
-			if (done || Date.now() - loaded_at > WINDOW_MS) return;
+			if (done || Date.now() - loaded_at > WINDOW_MS || jumped()) return;
 			var target = frappe.boot && frappe.boot.nch_mobile_home;
 			if (!target || !window.matchMedia(PHONE).matches || !on_home()) return;
 			done = true;
+			mark_jumped();
 			if (target.indexOf("/desk/") === 0) {
 				frappe.set_route(target.slice("/desk/".length).split("/"));
 			} else {
