@@ -55,6 +55,20 @@ CUSTOM_FIELDS = {
 			),
 		},
 	],
+	"Material Request": [
+		{
+			"fieldname": "custom_site_kit",
+			"label": "Site Kit",
+			"fieldtype": "Link",
+			"options": "Site Kit",
+			"insert_after": "set_warehouse",
+			"read_only": 1,
+			"description": (
+				"The kit this booking was filled from on Book stock to a project. "
+				"Issue to Van asks how many of its kits go on each van."
+			),
+		},
+	],
 }
 
 

@@ -1182,48 +1182,98 @@ class ChStock {
 		});
 	}
 
-	// Issue a booking to a van exactly as booked: pick the van, tap Issue.
+	// Issue a booking to a van: everything still to go, or part of it. Booked from a kit,
+	// it asks how many kits go on this van; any line can be changed, down to 0. What is
+	// not on this van stays booked for the next one.
 	// back: where the back arrow goes, the screen the booking was picked from.
 	issue_booking(b, back) {
 		var vans = this.ctx.vans;
 		var kept = ch_remembered('issue:van');
 		this.to = vans.some(function(v) { return v.name === kept; }) ? kept : (vans.length === 1 ? vans[0].name : '');
 		this.docket_id = frappe.utils.get_random(20);
+		var going = {};
+		b.lines.forEach(function(l) { going[l.row] = l.to_go; });
+		var kit = (this.ctx.kits || []).filter(function(k) { return k.name === b.kit; })[0];
+		var per_kit = {};
+		if (kit) kit.items.forEach(function(i) { per_kit[i.item_code] = flt(i.qty); });
+		// All the kits still to go: enough that every kit line goes in full.
+		var kits_left = 0;
+		b.lines.forEach(function(l) {
+			if (per_kit[l.item_code]) kits_left = Math.max(kits_left, Math.ceil(l.to_go / per_kit[l.item_code] - 1e-9));
+		});
 		this.render([
 			this.head(__('For {0}', [b.project_name || b.project]), b.name, true),
 			'<div class="ch-card">',
-			this.facts([[__('Project'), b.project_name || b.project], [__('Booked by'), b.by + ' · ' + ch_when(b.at)]]),
+			this.facts([[__('Project'), b.project_name || b.project], kit ? [__('Kit'), kit.label] : null, [__('Booked by'), b.by + ' · ' + ch_when(b.at)]]),
 			'</div>',
-			'<div class="ch-section">' + __('Going') + '</div>',
-			'<div class="ch-list">',
-			b.lines.map((l) => [
-				'<div class="ch-row ch-row-static">',
-				'  <span class="ch-row-main">' + ch_esc(l.item_code) + '</span>',
-				'  <span class="ch-row-sub">' + ch_esc(l.item_name || '') + '</span>',
-				'  <span class="ch-row-right">' + ch_esc(ch_amount(l.to_go, l.uom)) + (l.to_go < l.booked ? '<br><span class="ch-dim">' + ch_esc(__('of {0} booked', [ch_qty(l.booked)])) + '</span>' : '') + '</span>',
-				'</div>'
-			].join('\n')).join('\n'),
-			'</div>',
+			kits_left ? '<label class="ch-label">' + __('How many kits on this van?') + '<input class="ch-text" type="number" inputmode="numeric" min="0" step="1" data-van-kits="1" value="' + kits_left + '"></label>' : '',
+			'<div class="ch-section">' + __('Going (tap a line to change it)') + '</div>',
+			'<div class="ch-list" data-issue-lines></div>',
 			this.place_field('to', __('Van'), vans, this.to, __('Choose the van')),
 			'<div class="ch-actions"><button class="ch-submit" data-issue="1">' + ch_icon('paper-plane-tilt') + '<span data-issue-label></span></button></div>'
 		].join('\n'), 'issue');
 		this.bind_back(back);
+		var count = () => b.lines.filter(function(l) { return going[l.row] > 1e-9; }).length;
 		var label = () => {
 			var van = this.place(this.to);
-			this.$root.find('[data-issue]').prop('disabled', !van);
-			this.$root.find('[data-issue-label]').text(van ? __('Issue to {0}', [van.label + (van.driver ? ' · ' + van.driver : '')]) : __('Choose the van first'));
+			var n = count();
+			this.$root.find('[data-issue]').prop('disabled', !van || !n);
+			this.$root.find('[data-issue-label]').text(!n ? __('Nothing is going') : (van ? __('Issue to {0}', [van.label + (van.driver ? ' · ' + van.driver : '')]) : __('Choose the van first')));
 		};
+		var paint = () => {
+			var $list = this.$root.find('[data-issue-lines]');
+			$list.html(b.lines.map((l) => {
+				var qty = going[l.row];
+				var rest = l.to_go - qty;
+				return [
+					'<button class="ch-row' + (qty > 1e-9 ? ' ch-row-booked' : '') + '" data-issue-line="' + ch_esc(l.row) + '">',
+					'  <span class="ch-row-main">' + ch_esc(l.item_code) + '</span>',
+					'  <span class="ch-row-sub">' + ch_esc(l.item_name || '') + '</span>',
+					'  <span class="ch-row-right">' + ch_esc(ch_amount(qty, l.uom)) + (rest > 1e-9 ? '<br><span class="ch-dim">' + ch_esc(__('{0} stays booked', [ch_qty(rest)])) + '</span>' : '') + '</span>',
+					'</button>'
+				].join('\n');
+			}).join('\n'));
+			$list.find('[data-issue-line]').on('click', (e) => {
+				var row = $(e.currentTarget).attr('data-issue-line');
+				var l = b.lines.filter(function(x) { return x.row === row; })[0];
+				this.ask(l, {
+					default: going[row],
+					max: l.to_go,
+					max_text: __('Only {0} is still booked.', [ch_amount(l.to_go, l.uom)]),
+					info: ch_esc(__('{0} still booked. 0 leaves it all for the next van.', [ch_amount(l.to_go, l.uom)])),
+					allow_zero: true,
+					action: __('Set')
+				}, (qty) => {
+					going[row] = qty;
+					paint();
+				});
+			});
+			label();
+		};
+		this.$root.find('[data-van-kits]').on('input', (e) => {
+			// An empty box is a number still being typed, not 0 kits.
+			var typed = $(e.currentTarget).val();
+			var n = cint(typed);
+			if (typed === '' || n < 0) return;
+			// The kit's lines follow the number of kits; anything else keeps what it has.
+			b.lines.forEach(function(l) {
+				if (per_kit[l.item_code]) going[l.row] = Math.min(per_kit[l.item_code] * n, l.to_go);
+			});
+			paint();
+		});
 		this.$root.find('[data-side]').on('change', (e) => {
 			this.to = $(e.currentTarget).val();
 			ch_remember('issue:van', this.to);
 			label();
 		});
-		label();
+		paint();
 		this.$root.find('[data-issue]').on('click', () => {
 			var van = this.place(this.to);
-			if (!van) return;
-			ch_call('issue', { booking: b.name, van: van.name, docket_id: this.docket_id }, true).then((r) => {
-				this.done(__('Issued to {0}', [van.label]), r.name + ' · ' + __('nothing moves until the driver counts it and accepts'), [
+			if (!van || !count()) return;
+			var rows = b.lines.filter(function(l) { return going[l.row] > 1e-9; }).map(function(l) { return { row: l.row, qty: going[l.row] }; });
+			var part = b.lines.some(function(l) { return l.to_go - going[l.row] > 1e-9; });
+			ch_call('issue', { booking: b.name, van: van.name, docket_id: this.docket_id, rows: JSON.stringify(rows) }, true).then((r) => {
+				this.done(__('Issued to {0}', [van.label]), r.name + ' · ' + (part ? __('the rest stays booked') + ' · ' : '') + __('nothing moves until the driver counts it and accepts'), [
 					{ label: __('Issue another'), primary: true, fn: () => this.issue_list() },
 					{ label: __('Home'), fn: () => this.back_home() }
 				]);
@@ -1322,6 +1372,9 @@ class ChStock {
 		this.due = null;
 		this.docket_id = frappe.utils.get_random(20);
 		this.project = '';
+		// Booking from one of the project's kits: which, and how many sites it is for.
+		this.kit = '';
+		this.kits = '';
 
 		var mine_names = this.sources(how).map(function(p) { return p.name; });
 		var kept_from = ch_remembered(kind + ':from');
@@ -1395,6 +1448,75 @@ class ChStock {
 		].join('\n');
 	}
 
+	// The kits set up for a project: what one site needs.
+	project_kits(project) {
+		return (this.ctx.kits || []).filter(function(k) { return project && k.project === project; });
+	}
+
+	// Book from a kit: pick it and say how many kits, and the list fills with each item
+	// times that many. Every line can still be changed or taken off.
+	kit_fields() {
+		var kits = this.project_kits(this.to_project);
+		if (!kits.length) return '';
+		return [
+			'<label class="ch-label">' + __('Kit'),
+			'  <select class="ch-select" data-kit="1">',
+			'    <option value="">' + __('No kit') + '</option>',
+			kits.map((k) => '<option value="' + ch_esc(k.name) + '"' + (k.name === this.kit ? ' selected' : '') + '>' + ch_esc(k.label) + '</option>').join('\n'),
+			'  </select>',
+			'</label>',
+			this.kit ? '<label class="ch-label">' + __('How many kits?') + '<input class="ch-text" type="number" inputmode="numeric" min="1" step="1" data-kits="1" value="' + ch_esc(this.kits) + '"></label>' : ''
+		].join('\n');
+	}
+
+	fill_kit() {
+		var kit = this.project_kits(this.to_project).filter((k) => k.name === this.kit)[0];
+		var n = cint(this.kits);
+		if (!kit || n < 1) return;
+		this.basket = kit.items.map(function(i) {
+			return { item_code: i.item_code, item_name: i.item_name, stock_uom: i.stock_uom, qty: flt(i.qty) * n };
+		});
+		this.paint_basket();
+	}
+
+	// Deliver to a site: one kit's worth of what the van holds for the project, ready to
+	// change line by line for this site. Anything the van is short of is named.
+	kit_buttons() {
+		var kits = this.kind === 'to-site' && this.due ? this.project_kits(this.to_project) : [];
+		if (!kits.length) return '';
+		return [
+			'<div class="ch-stack">',
+			kits.map((k) => '<button class="ch-secondary" data-one-kit="' + ch_esc(k.name) + '">' + ch_icon('package') + ch_esc(__('1 kit: {0}', [k.label])) + '</button>').join('\n'),
+			'</div>',
+			'<div data-kit-short></div>'
+		].join('\n');
+	}
+
+	one_kit(name) {
+		var kit = this.project_kits(this.to_project).filter(function(k) { return k.name === name; })[0];
+		if (!kit) return;
+		var due = this.due_lines(this.to_project);
+		var basket = [];
+		var short = [];
+		kit.items.forEach(function(i) {
+			var need = flt(i.qty);
+			// From each part of the van that holds it, until the kit has enough.
+			due.filter(function(l) { return l.item_code === i.item_code; }).forEach(function(l) {
+				var take = Math.min(need, flt(l.qty));
+				if (take > 1e-9) {
+					basket.push($.extend({}, l, { qty: take }));
+					need -= take;
+				}
+			});
+			if (need > 1e-9) short.push(i.item_code + ' × ' + ch_qty(need));
+		});
+		this.basket = basket;
+		this.paint_basket();
+		this.$root.find('[data-kit-short]').html(short.length
+			? '<div class="ch-hint">' + ch_icon('warning') + ch_esc(__('Short on the van for 1 kit: {0}', [short.join(', ')])) + '</div>'
+			: '');
+	}
+
 	// Projects with stock due first, each saying how much.
 	due_first(targets) {
 		var due = this.due;
@@ -1433,6 +1555,7 @@ class ChStock {
 			how.to === 'sites' && !how.same_project
 				? this.site_fields(how, targets)
 				: this.place_field('to', how.same_project ? __('Which site?') : __('To'), ch_by_label(targets), this.to, how.same_project ? __('Choose the site') : __('Choose where to')),
+			how.book ? this.kit_fields() : '',
 			projects.length ? [
 				'<label class="ch-label">' + __('For a project? (optional)'),
 				'  <select class="ch-select" data-project="1">',
@@ -1445,6 +1568,7 @@ class ChStock {
 			'<div data-route-note></div>',
 			this.scan_box(__('Scan or type an item')),
 			'<div data-results></div>',
+			this.kit_buttons(),
 			// What is going first, in its own colour; what else is here, to add from, below it.
 			'<div class="ch-section">' + (how.use ? __('Used') : __('Going')) + '</div>',
 			'<div class="ch-list" data-basket></div>',
@@ -1461,6 +1585,8 @@ class ChStock {
 			if (side === 'from') {
 				// Different shelves: start the list again.
 				this.basket = [];
+				this.kit = '';
+				this.kits = '';
 				if (!this.targets(how).some((p) => p.name === this.to)) this.to = '';
 				// To another site: one other site on the project fills in by itself.
 				if (how.same_project && !this.to && this.targets(how).length === 1) this.to = this.targets(how)[0].name;
@@ -1475,11 +1601,31 @@ class ChStock {
 				// Another project: its sites, and its stock on the van.
 				this.to = '';
 				if (this.due) this.basket = this.due_lines(this.to_project);
+				// A kit belongs to one project: its list goes with it.
+				if (this.kit) {
+					this.kit = '';
+					this.kits = '';
+					this.basket = [];
+				}
 				this.paint_send(how);
 				return;
 			}
 			this.paint_route_note(how);
 		});
+		this.$root.find('[data-kit]').on('change', (e) => {
+			var had = !!this.kit;
+			this.kit = $(e.currentTarget).val();
+			this.kits = this.kit ? (cint(this.kits) || 1) : '';
+			// No kit after all: the kit's list goes too.
+			if (!this.kit && had) this.basket = [];
+			this.paint_send(how);
+			this.fill_kit();
+		});
+		this.$root.find('[data-kits]').on('input', (e) => {
+			this.kits = $(e.currentTarget).val();
+			this.fill_kit();
+		});
+		this.$root.find('[data-one-kit]').on('click', (e) => this.one_kit($(e.currentTarget).attr('data-one-kit')));
 		this.$root.find('[data-project]').on('change', (e) => {
 			this.project = $(e.currentTarget).val();
 			// From a van: that project's stock on it fills the list.
@@ -1680,6 +1826,7 @@ class ChStock {
 			ch_call('book', {
 				store: this.from,
 				project: this.to_project,
+				kit: this.kit || '',
 				rows: JSON.stringify(this.basket.map(function(r) { return { item_code: r.item_code, qty: r.qty }; }))
 			}, true).then((r) => {
 				this.done(__('Booked for {0}', [project ? project.label : this.to_project]), r.name + ' · ' + __('it stays in the store until it is issued to a van'), [

@@ -356,6 +356,37 @@ def _public(place):
 	return shown
 
 
+def _kits(places):
+	"""The kits of every project with a site: what one site needs, item by item.
+
+	Read with get_all: drivers and site managers have no desk access to kits, and a
+	kit holds only item codes and quantities, never prices. Sent with the screen, so a
+	driver's phone fills one kit at a site with no signal too."""
+	projects = sorted({p["project"] for p in places.values() if p["kind"] == "site" and p.get("project")})
+	if not projects:
+		return []
+	kits = frappe.get_all(
+		"Site Kit", filters={"project": ["in", projects]}, fields=["name", "kit_name", "project"], order_by="kit_name asc"
+	)
+	if not kits:
+		return []
+	lines = {}
+	for row in frappe.get_all(
+		"Site Kit Item",
+		filters={"parenttype": "Site Kit", "parent": ["in", [kit.name for kit in kits]]},
+		fields=["parent", "item_code", "item_name", "uom", "qty"],
+		order_by="idx asc",
+	):
+		lines.setdefault(row.parent, []).append(
+			{"item_code": row.item_code, "item_name": row.item_name, "stock_uom": row.uom, "qty": flt(row.qty)}
+		)
+	return [
+		{"name": kit.name, "label": kit.kit_name, "project": kit.project, "items": lines[kit.name]}
+		for kit in kits
+		if lines.get(kit.name)
+	]
+
+
 @frappe.whitelist()
 def bootstrap():
 	"""Everything the screen needs to open."""
@@ -384,6 +415,7 @@ def _bootstrap(me):
 		"vans": listed("van"),
 		"sites": listed("site"),
 		"projects": projects,
+		"kits": _kits(places),
 		"purchasing": bool(me.roles & PURCHASING_ROLES) and "nest_po_management" in frappe.get_installed_apps(),
 		"receive_at": _receiving_sites(me),
 		"inbox": _inbox(me),
@@ -1147,7 +1179,7 @@ def _lines_to_go(me, names=None):
 	return frappe.db.sql(
 		f"""
 		select * from (
-			select mr.name as booking, mr.set_from_warehouse, mr.set_warehouse, mr.owner, mr.creation,
+			select mr.name as booking, mr.set_from_warehouse, mr.set_warehouse, mr.owner, mr.creation, mr.custom_site_kit,
 				line.name as line, line.idx, line.item_code, line.item_name, line.stock_uom, line.stock_qty,
 				line.stock_qty - ifnull((
 					select sum(case when d.status = 'Posted' then i.qty_received else i.qty_sent end)
@@ -1186,6 +1218,8 @@ def _bookings(me, names=None):
 				"from": line.set_from_warehouse,
 				"project": site.get("project"),
 				"project_name": site.get("project_name"),
+				# Filled from a kit: Issue to Van asks how many kits go on this van.
+				"kit": line.custom_site_kit,
 				"by": get_fullname(line.owner),
 				"at": line.creation,
 				"lines": [],
@@ -1340,16 +1374,19 @@ def site_counts():
 
 
 @frappe.whitelist()
-def book(store, project, rows):
+def book(store, project, rows, kit=None):
 	"""Book stock in the store to a project: the list is captured once and kept as a
 	Material Request. Nothing moves until it is issued to a van and accepted.
 
 	The storeman books per project; the driver says which of its sites at delivery.
 	A Material Request still needs a destination, so it names one of the project's
-	site stores. Nothing reads that as the site the stock is for."""
+	site stores. Nothing reads that as the site the stock is for. A list filled from
+	one of the project's kits (`kit`) keeps it, for Issue to Van."""
 	me = _me()
 	if store not in me.mine or me.places[store]["kind"] != "store":
 		frappe.throw(_("Only the main store books stock to a project."), frappe.PermissionError)
+	if kit and frappe.db.get_value("Site Kit", kit, "project") != project:
+		frappe.throw(_("{0} is not one of this project's kits.").format(kit))
 	company = me.places[store]["company"]
 	site = next(
 		(
@@ -1371,6 +1408,7 @@ def book(store, project, rows):
 	booking.transaction_date = booking.schedule_date = nowdate()
 	booking.set_from_warehouse = store
 	booking.set_warehouse = site
+	booking.custom_site_kit = kit or None
 	for row in rows:
 		uom = items[row["item_code"]].stock_uom
 		booking.append(
@@ -1392,9 +1430,10 @@ def book(store, project, rows):
 
 
 @frappe.whitelist()
-def issue(booking, van, docket_id=None):
-	"""Issue what is still to go on a booking to a van, exactly as booked: nothing is
-	captured again. Nothing moves until the driver counts it and accepts."""
+def issue(booking, van, docket_id=None, rows=None):
+	"""Issue what is still to go on a booking to a van: all of it, or part (`rows`, each
+	{row, qty} for a booking line, at most what is still booked; a line left out or at 0
+	stays booked for the next van). Nothing moves until the driver counts it and accepts."""
 	me = _me()
 	if docket_id:
 		existing = frappe.db.get_value(DOCKET, {"docket_id": docket_id}, "name")
@@ -1412,17 +1451,39 @@ def issue(booking, van, docket_id=None):
 	if source["company"] != target["company"]:
 		frappe.throw(_("{0} and {1} belong to different companies.").format(source["label"], target["label"]))
 
-	items = _usable([row["item_code"] for row in found["lines"]])
+	going = [(row, row["to_go"]) for row in found["lines"]]
+	if rows:
+		wanted = json.loads(rows) if isinstance(rows, str) else rows
+		by_row = {row["row"]: row for row in found["lines"]}
+		going = []
+		for want in wanted or []:
+			# Each line once: popped, so a line sent twice cannot issue more than is booked.
+			row = by_row.pop(str(want.get("row")), None) if isinstance(want, dict) else None
+			if not row:
+				frappe.throw(_("{0} has changed since it was opened. Open it again.").format(booking))
+			qty = flt(want.get("qty"))
+			if qty > row["to_go"] + EPSILON:
+				frappe.throw(
+					_("Only {0} of {1} is still booked, not {2}.").format(
+						_amount(row["to_go"], row["uom"]), row["item_code"], _qty(qty)
+					)
+				)
+			if qty > EPSILON:
+				going.append((row, qty))
+		if not going:
+			frappe.throw(_("Nothing is going on this van. Put at least one line on it."))
+
+	items = _usable([row["item_code"] for row, qty in going])
 	lines = [
 		{
 			"item_code": row["item_code"],
 			"uom": row["uom"],
-			"qty_sent": row["to_go"],
-			"qty": row["to_go"],
+			"qty_sent": qty,
+			"qty": qty,
 			"s_warehouse": found["from"],
 			"material_request_item": row["row"],
 		}
-		for row in found["lines"]
+		for row, qty in going
 	]
 	_check_free(lines, _labels(me.places), items)
 
