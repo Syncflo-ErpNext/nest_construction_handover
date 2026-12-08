@@ -1196,17 +1196,18 @@ class ChStock {
 		var kit = (this.ctx.kits || []).filter(function(k) { return k.name === b.kit; })[0];
 		var per_kit = {};
 		if (kit) kit.items.forEach(function(i) { per_kit[i.item_code] = flt(i.qty); });
-		// All the kits still to go: enough that every kit line goes in full.
-		var kits_left = 0;
-		b.lines.forEach(function(l) {
-			if (per_kit[l.item_code]) kits_left = Math.max(kits_left, Math.ceil(l.to_go / per_kit[l.item_code] - 1e-9));
-		});
+		// The kits still to go, as most of the kit's lines say: one line booked more or
+		// less for a site does not change the count. Every line still starts in full.
+		var per_line = b.lines.filter(function(l) { return per_kit[l.item_code]; })
+			.map(function(l) { return Math.ceil(l.to_go / per_kit[l.item_code] - 1e-9); })
+			.sort(function(x, y) { return x - y; });
+		var kits_left = per_line.length ? per_line[Math.floor((per_line.length - 1) / 2)] : 0;
 		this.render([
 			this.head(__('For {0}', [b.project_name || b.project]), b.name, true),
 			'<div class="ch-card">',
 			this.facts([[__('Project'), b.project_name || b.project], kit ? [__('Kit'), kit.label] : null, [__('Booked by'), b.by + ' · ' + ch_when(b.at)]]),
 			'</div>',
-			kits_left ? '<label class="ch-label">' + __('How many kits on this van?') + '<input class="ch-text" type="number" inputmode="numeric" min="0" step="1" data-van-kits="1" value="' + kits_left + '"></label>' : '',
+			kits_left ? '<label class="ch-label">' + __('How many kits on this van?') + '<input class="ch-text" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-van-kits="1" value="' + kits_left + '"></label>' : '',
 			'<div class="ch-section">' + __('Going (tap a line to change it)') + '</div>',
 			'<div class="ch-list" data-issue-lines></div>',
 			this.place_field('to', __('Van'), vans, this.to, __('Choose the van')),
@@ -1251,10 +1252,10 @@ class ChStock {
 			label();
 		};
 		this.$root.find('[data-van-kits]').on('input', (e) => {
-			// An empty box is a number still being typed, not 0 kits.
+			// Only whole numbers: an empty box is a number still being typed, not 0 kits.
 			var typed = $(e.currentTarget).val();
 			var n = cint(typed);
-			if (typed === '' || n < 0) return;
+			if (!/^\d+$/.test(typed) || n < 0) return;
 			// The kit's lines follow the number of kits; anything else keeps what it has.
 			b.lines.forEach(function(l) {
 				if (per_kit[l.item_code]) going[l.row] = Math.min(per_kit[l.item_code] * n, l.to_go);
@@ -1465,7 +1466,8 @@ class ChStock {
 			kits.map((k) => '<option value="' + ch_esc(k.name) + '"' + (k.name === this.kit ? ' selected' : '') + '>' + ch_esc(k.label) + '</option>').join('\n'),
 			'  </select>',
 			'</label>',
-			this.kit ? '<label class="ch-label">' + __('How many kits?') + '<input class="ch-text" type="number" inputmode="numeric" min="1" step="1" data-kits="1" value="' + ch_esc(this.kits) + '"></label>' : ''
+			// Text, not number: a mouse wheel over a number box changes it and refills the list.
+			this.kit ? '<label class="ch-label">' + __('How many kits?') + '<input class="ch-text" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-kits="1" value="' + ch_esc(this.kits) + '"></label>' : ''
 		].join('\n');
 	}
 
