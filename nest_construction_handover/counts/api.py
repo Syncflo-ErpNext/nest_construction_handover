@@ -158,6 +158,25 @@ def permission_query(user=None):
 	return f"`tabStock Count`.`counter` = {frappe.db.escape(user)}"
 
 
+# ---- home tile --------------------------------------------------------------
+
+# Open statuses on the Stock Count tile, in workflow order. Colours match the list view.
+TILE_STATUSES = (("Draft", "#667085"), ("Counting", "#F79009"), ("Recount", "#7A5AF8"), ("Submitted", "#2E90FA"))
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def tile_counts() -> dict | int:
+	"""Badges on the Stock Count tile: open counts per status. 0 (no badge) for anyone else."""
+	if not _is_manager():
+		return 0
+	return {
+		"counts": [
+			{"value": frappe.db.count(COUNT, {"status": status}), "color": color, "title": _(status)}
+			for status, color in TILE_STATUSES
+		]
+	}
+
+
 # ---- helpers ----------------------------------------------------------------
 
 

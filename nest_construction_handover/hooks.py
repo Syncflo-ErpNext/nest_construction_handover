@@ -21,6 +21,8 @@ app_include_js = [
 	"nch_stock.bundle.js",
 	# The Stock Count screens of Van & Site Stock.
 	"nch_count.bundle.js",
+	# The status legend under the Stock Count tile on the home page.
+	"nch_home.bundle.js",
 ]
 web_include_js = ["/assets/nest_construction_handover/js/nch_pwa.js"]
 boot_session = "nest_construction_handover.mobile.boot_session"

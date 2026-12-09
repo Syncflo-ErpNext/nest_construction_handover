@@ -229,6 +229,18 @@ class TestStockCount(IntegrationTestCase):
 		self.assertEqual(len(layout.reload().tiles), 1)
 
 
+	def test_tile_badges_count_open_counts_per_status(self):
+		before = _tile_values()
+		_new_count(STORE)
+		_released(VAN)
+		frappe.set_user(MANAGER)
+		after = _tile_values()
+		self.assertEqual(after["Draft"] - before["Draft"], 1)
+		self.assertEqual(after["Counting"] - before["Counting"], 1)
+		self.assertEqual(list(after), ["Draft", "Counting", "Recount", "Submitted"])
+		frappe.set_user(COUNTER)
+		self.assertEqual(api.tile_counts(), 0)  # no badges for a counter
+
 # ---- fixtures -----------------------------------------------------------------
 
 
@@ -318,3 +330,10 @@ def _receive(warehouse, qtys):
 	})
 	se.insert(ignore_permissions=True)
 	se.submit()
+
+
+def _tile_values():
+	frappe.set_user(MANAGER)
+	values = {c["title"]: c["value"] for c in api.tile_counts()["counts"]}
+	frappe.set_user("Administrator")
+	return values
