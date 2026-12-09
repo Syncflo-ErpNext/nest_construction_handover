@@ -24,6 +24,8 @@ Site: http://comstruct.localhost:8010
 
 The counter is the assigned user of **VAN26 Store - CSA**. Use this warehouse to test. The example count **SC-2026-00002** went through every step below and is now Closed.
 
+Most screenshots show SC-2026-00002. The home tile, the count list and the Recount screenshots (steps 5 and 6) show short-lived demo counts on other stores, so that every status is visible.
+
 Use a separate browser profile, or a private window, for each user.
 
 ### 1. Create the count (manager)
@@ -227,14 +229,16 @@ Open **Stock Count Reason** to add, change or disable a reason. A disabled reaso
 
 ![Count list](screenshots/25-count-list.png)
 
-| Status | Meaning | Who acts next |
-|---|---|---|
-| Draft | Created, not released | Manager |
-| Counting | Released, warehouse frozen | Counter |
-| Submitted | All lines counted | Manager |
-| Recount | Selected lines sent back | Counter |
-| Closed | Draft Stock Reconciliation made, warehouse free | — |
-| Cancelled | Stopped with a reason, warehouse free | — |
+The list and the form show each status in a colour. The badges on the home tile use the same colours.
+
+| Status | Colour | Meaning | Who acts next | Badge on the home tile |
+|---|---|---|---|---|
+| Draft | Gray | Created, not released | Manager | Yes |
+| Counting | Orange | Released, warehouse frozen | Counter | Yes |
+| Recount | Purple | Selected lines sent back | Counter | Yes |
+| Submitted | Blue | All lines counted | Manager | Yes |
+| Closed | Green | Draft Stock Reconciliation made, warehouse free | — | No |
+| Cancelled | Red | Stopped with a reason, warehouse free | — | No |
 
 ## Rules
 

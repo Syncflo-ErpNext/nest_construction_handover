@@ -289,7 +289,7 @@ In `install.py` `after_install` (it also runs after migrate):
 
 - Create the default Stock Count Reason records if they are missing.
 - Add the custom field `Stock Reconciliation.stock_count`.
-- Add a **Stock Count** shortcut to the stock workspace, if the app has one.
+- Add a **Stock Count** tile to the Stock Manager home page (nest_home), if nest_home is installed. See section 14.
 
 ## 10. Files
 
@@ -311,10 +311,11 @@ nest_construction_handover/
   construction_handover/doctype/stock_handover_docket/stock_handover_docket.py   # freeze on new dockets
   construction_handover/page/van_site_stock/van_site_stock.js   # Stock count tile and route
   public/js/nch_count.bundle.js                   # the phone count screens
+  public/js/nch_home.bundle.js                    # legend under the Stock Count home tile
   public/css/van_site_stock.css                   # count screen styles
   field.py                                        # bootstrap returns "counts" for the tile
-  hooks.py                                        # doc_events, permission hooks, bundle
-  install.py                                      # reasons, custom fields
+  hooks.py                                        # doc_events, permission hooks, bundles
+  install.py                                      # reasons, custom fields, home tile
 ```
 
 ## 11. Build order
@@ -396,6 +397,21 @@ The build follows sections 2 to 12, with these differences:
   page's `ChStock` class. The page hands in its helpers, because a desk page's
   top-level names are not global. Typed counts are kept in `localStorage`
   until the server has them, and are sent again when the signal comes back.
+- **Stock Manager home tile.** Added after the first build. Install and migrate
+  make a **Stock Count** tile (`NCH-TILE-STOCK-COUNT`, opens a new count) once,
+  and add it to every nest_home layout for the Stock Manager role. An admin who
+  moves, renames or removes it keeps that. It is skipped when nest_home is not
+  installed.
+- **Status badges on the tile.** The tile's count method,
+  `counts.api.tile_counts`, returns one badge per open status: Draft (gray),
+  Counting (orange), Recount (purple), Submitted (blue). nest_home draws them.
+  Only Stock Managers get badges.
+- **Legend.** nest_home has no legend for badges, so this app draws one under
+  the tile name (`public/js/nch_home.bundle.js`). It copies the colour and name
+  of each badge on screen, so the colours are set only in `tile_counts`. It
+  depends on nest_home's tile markup (`.nh-tile[data-count]`, `.nh-pill`).
+- **Recount is purple** in the list and the form, to tell it apart from
+  Counting. It was orange in the plan.
 
 ### Run the tests
 
