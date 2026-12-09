@@ -1,0 +1,210 @@
+{
+ "actions": [],
+ "creation": "2026-12-09 10:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "line_id",
+  "warehouse",
+  "compartment",
+  "item_code",
+  "item_name",
+  "item_group",
+  "stock_uom",
+  "added_by_counter",
+  "cb_count",
+  "counted",
+  "counted_qty",
+  "count_source",
+  "recount",
+  "sb_variance",
+  "system_qty",
+  "valuation_rate",
+  "variance_qty",
+  "variance_value",
+  "cb_decision",
+  "decision",
+  "reason",
+  "reason_note"
+ ],
+ "fields": [
+  {
+   "columns": 1,
+   "fieldname": "line_id",
+   "fieldtype": "Data",
+   "in_list_view": 0,
+   "label": "Line ID",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Warehouse",
+   "options": "Warehouse",
+   "read_only": 1
+  },
+  {
+   "fieldname": "compartment",
+   "fieldtype": "Data",
+   "label": "Compartment",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Item",
+   "options": "Item",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fetch_from": "item_code.item_name",
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Item Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "item_code.item_group",
+   "fieldname": "item_group",
+   "fieldtype": "Link",
+   "label": "Item Group",
+   "options": "Item Group",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "item_code.stock_uom",
+   "fieldname": "stock_uom",
+   "fieldtype": "Link",
+   "label": "UOM",
+   "options": "UOM",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "added_by_counter",
+   "fieldtype": "Check",
+   "label": "Added by Counter",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_count",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "counted",
+   "fieldtype": "Check",
+   "label": "Counted",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "counted_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Counted Qty",
+   "read_only": 1
+  },
+  {
+   "fieldname": "count_source",
+   "fieldtype": "Select",
+   "label": "Counted On",
+   "options": "\nPhone\nExcel\nDesk",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "default": "0",
+   "description": "In the current recount round.",
+   "fieldname": "recount",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Recount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_variance",
+   "fieldtype": "Section Break",
+   "label": "Variance",
+   "permlevel": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "system_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "System Qty",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "valuation_rate",
+   "fieldtype": "Currency",
+   "label": "Valuation Rate",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "variance_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Variance Qty",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "variance_value",
+   "fieldtype": "Currency",
+   "label": "Variance Value",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_decision",
+   "fieldtype": "Column Break"
+  },
+  {
+   "columns": 1,
+   "fieldname": "decision",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Decision",
+   "options": "\nAdjust to count\nKeep system qty",
+   "permlevel": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "reason",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Reason",
+   "options": "Stock Count Reason",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "reason_note",
+   "fieldtype": "Small Text",
+   "label": "Reason Note",
+   "permlevel": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-09 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Construction Handover",
+ "name": "Stock Count Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

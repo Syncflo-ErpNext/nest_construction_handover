@@ -999,3 +999,73 @@
 	background: #431407;
 	border-bottom-color: #c2410c;
 }
+
+/* ---- Stock count (public/js/nch_count.bundle.js) ---------------------------- */
+
+.ch-count-progress {
+	margin: 4px 0 12px;
+}
+
+.ch-count-bar {
+	height: 10px;
+	border-radius: 5px;
+	background: var(--ch-sunken);
+	overflow: hidden;
+}
+
+.ch-count-bar span {
+	display: block;
+	height: 100%;
+	background: var(--ch-good);
+}
+
+.ch-count-figures {
+	margin-top: 6px;
+	color: var(--ch-muted);
+	font-size: 15px;
+}
+
+.ch-count-line {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 56px;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--ch-line);
+	background: var(--ch-bg);
+}
+
+/* Counted: a tick-coloured edge as well as the filled box, so colour is not the only cue. */
+.ch-count-line.ch-count-done {
+	box-shadow: inset 4px 0 0 var(--ch-good);
+}
+
+.ch-count-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.ch-count-text span {
+	color: var(--ch-muted);
+	font-size: 15px;
+	overflow-wrap: anywhere;
+}
+
+.ch-count-qty {
+	width: 96px;
+	min-height: 44px;
+	padding: 6px 10px;
+	font-size: 18px;
+	text-align: right;
+	border: 1px solid var(--ch-line);
+	border-radius: 8px;
+	background: var(--ch-bg);
+	color: var(--ch-ink);
+}
+
+.ch-count-qty:focus-visible {
+	outline: 3px solid var(--ch-primary);
+	outline-offset: 1px;
+}

@@ -72,6 +72,61 @@ CUSTOM_FIELDS = {
 }
 
 
+STOCK_COUNT_FIELDS = {
+	"Stock Reconciliation": [
+		{
+			"fieldname": "stock_count",
+			"label": "Stock Count",
+			"fieldtype": "Link",
+			"options": "Stock Count",
+			"insert_after": "purpose",
+			"read_only": 1,
+			"no_copy": 1,
+			"description": "The stock count this reconciliation was made from at close-off.",
+		},
+	],
+	"Stock Reconciliation Item": [
+		{
+			"fieldname": "stock_count_reason",
+			"label": "Stock Count Reason",
+			"fieldtype": "Link",
+			"options": "Stock Count Reason",
+			"insert_after": "qty",
+			"read_only": 1,
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "stock_count_note",
+			"label": "Stock Count Note",
+			"fieldtype": "Small Text",
+			"insert_after": "stock_count_reason",
+			"read_only": 1,
+			"no_copy": 1,
+		},
+	],
+}
+
+# Made once; the Stock Manager keeps the list after that.
+STOCK_COUNT_REASONS = (
+	("Damaged", "Stock found damaged and written off."),
+	("Theft / Loss", "Stock missing with no booking error found."),
+	("Booking Error", "A movement was booked wrong or not at all."),
+	("Found Stock", "Stock on the shelf that the system did not have."),
+	("Expired / Obsolete", "Stock that can no longer be used."),
+	("Count Error (Keep System)", "The count was wrong; the system quantity stands."),
+)
+
+
 def after_install():
 	create_custom_fields(CUSTOM_FIELDS, ignore_validate=True)
+	create_custom_fields(STOCK_COUNT_FIELDS, ignore_validate=True)
+	_stock_count_reasons()
 	frappe.db.commit()
+
+
+def _stock_count_reasons():
+	for reason, description in STOCK_COUNT_REASONS:
+		if not frappe.db.exists("Stock Count Reason", reason):
+			frappe.get_doc({"doctype": "Stock Count Reason", "reason": reason, "description": description}).insert(
+				ignore_permissions=True
+			)

@@ -27,6 +27,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, format_datetime, get_datetime, get_fullname, now_datetime, nowdate, strip_html
 
+from nest_construction_handover.counts.api import open_counts_for
+
 DOCKET = "Stock Handover Docket"
 DOCKET_ITEM = "Stock Handover Docket Item"
 FIELD_CAPTURE = "Field Capture"
@@ -419,6 +421,8 @@ def _bootstrap(me):
 		"purchasing": bool(me.roles & PURCHASING_ROLES) and "nest_po_management" in frappe.get_installed_apps(),
 		"receive_at": _receiving_sites(me),
 		"inbox": _inbox(me),
+		# Stock counts waiting for this person to count: the Stock Count tile.
+		"counts": open_counts_for(me.user),
 		# What this person recorded with no signal that could not post: with the storeman.
 		"sorting": frappe.get_all(
 			FIELD_CAPTURE,

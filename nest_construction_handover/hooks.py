@@ -19,6 +19,27 @@ app_include_js = [
 	# Helpers shared by the Van & Site Stock and Stock Locations pages. A bundle, so
 	# every build gets a new URL: plain /assets files are cached by browsers for a year.
 	"nch_stock.bundle.js",
+	# The Stock Count screens of Van & Site Stock.
+	"nch_count.bundle.js",
 ]
 web_include_js = ["/assets/nest_construction_handover/js/nch_pwa.js"]
 boot_session = "nest_construction_handover.mobile.boot_session"
+
+# Stock counts. A warehouse being counted is frozen: no stock document may touch
+# it until the count is closed or cancelled. See counts/places.py.
+_FREEZE = "nest_construction_handover.counts.places.block_frozen_stock"
+doc_events = {
+	doctype: {"validate": _FREEZE, "before_cancel": _FREEZE}
+	for doctype in (
+		"Stock Entry",
+		"Stock Reconciliation",
+		"Delivery Note",
+		"Purchase Receipt",
+		"Purchase Invoice",
+		"Sales Invoice",
+	)
+}
+
+# A Stock User sees only the counts they are the counter of.
+has_permission = {"Stock Count": "nest_construction_handover.counts.api.has_permission"}
+permission_query_conditions = {"Stock Count": "nest_construction_handover.counts.api.permission_query"}
