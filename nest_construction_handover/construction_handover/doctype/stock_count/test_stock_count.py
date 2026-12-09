@@ -5,6 +5,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import flt
 
 from nest_construction_handover.counts import api, sheet
+from nest_construction_handover.install import _stock_count_tile
 
 COMPANY = "Com-struct South Africa"
 ABBR = "CSA"
@@ -212,6 +213,20 @@ class TestStockCount(IntegrationTestCase):
 		self.assertFalse(frappe.db.exists("File", f.name))  # read, then deleted
 		count.reload()
 		self.assertEqual({r.item_code: (r.counted, r.counted_qty, r.count_source) for r in count.items}, {"_TSC-A": (1, 7, "Excel"), "_TSC-B": (1, 5, "Excel")})
+
+	# ---- home tile ------------------------------------------------------
+
+	def test_stock_manager_home_gets_new_count_tile(self):
+		if not frappe.db.exists("DocType", "Nest Home Tile"):
+			self.skipTest("nest_home is not installed")
+		frappe.db.delete("Nest Home Layout Tile", {"tile": "NCH-TILE-STOCK-COUNT"})
+		frappe.db.delete("Nest Home Tile", {"name": "NCH-TILE-STOCK-COUNT"})
+		layout = frappe.get_doc({"doctype": "Nest Home Layout", "layout_name": "_Test SC Home", "applies_to": "Role", "role": "Stock Manager"}).insert(ignore_permissions=True)
+		_stock_count_tile()
+		self.assertEqual(frappe.db.get_value("Nest Home Tile", "NCH-TILE-STOCK-COUNT", "route"), "/app/stock-count/new")
+		self.assertEqual([r.tile for r in layout.reload().tiles], ["NCH-TILE-STOCK-COUNT"])
+		_stock_count_tile()  # made once
+		self.assertEqual(len(layout.reload().tiles), 1)
 
 
 # ---- fixtures -----------------------------------------------------------------

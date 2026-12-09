@@ -121,6 +121,7 @@ def after_install():
 	create_custom_fields(CUSTOM_FIELDS, ignore_validate=True)
 	create_custom_fields(STOCK_COUNT_FIELDS, ignore_validate=True)
 	_stock_count_reasons()
+	_stock_count_tile()
 	frappe.db.commit()
 
 
@@ -130,3 +131,30 @@ def _stock_count_reasons():
 			frappe.get_doc({"doctype": "Stock Count Reason", "reason": reason, "description": description}).insert(
 				ignore_permissions=True
 			)
+
+
+STOCK_COUNT_TILE = {
+	"label": "New Stock Count",
+	"route": "/app/stock-count/new",
+	"icon": "ph-duotone ph-list-numbers",
+	"color": "#46B838",
+	"description": "Count a store or a van",
+	"placement": "Tile",
+}
+
+
+def _stock_count_tile():
+	"""Home tile for Stock Managers. Made once, so an admin who moves or removes it keeps that."""
+	if not frappe.db.exists("DocType", "Nest Home Tile"):
+		return
+	if frappe.db.exists("Nest Home Tile", {"label": STOCK_COUNT_TILE["label"]}):
+		return
+	tile = frappe.get_doc({"doctype": "Nest Home Tile", "enabled": 1, **STOCK_COUNT_TILE})
+	# A fixed name: the tile series counter lags names imported with fixtures, so it collides.
+	tile.name = "NCH-TILE-STOCK-COUNT"
+	tile.flags.name_set = True
+	tile.insert(ignore_permissions=True)
+	for name in frappe.get_all("Nest Home Layout", filters={"role": "Stock Manager"}, pluck="name"):
+		layout = frappe.get_doc("Nest Home Layout", name)
+		layout.append("tiles", {"tile": tile.name})
+		layout.save(ignore_permissions=True)

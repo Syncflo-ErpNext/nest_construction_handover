@@ -31,7 +31,10 @@ Use a separate browser profile, or a private window, for each user.
 > **Log in:** http://comstruct.localhost:8010 · user `stock.manager@example.com` · password `StockCount-2026!`
 
 1. Log in as `stock.manager@example.com` with the password `StockCount-2026!`.
-2. Open **Construction Handover → Stock Count** and click **+ Add Stock Count**.
+2. On the home page, click the **New Stock Count** tile. You can also open **Construction Handover → Stock Count** and click **+ Add Stock Count**.
+
+![New Stock Count tile](screenshots/00-manager-home-tile.png)
+
 3. In **Warehouse**, select a store or a whole van. You cannot select one van compartment.
 4. Check **Counter**. The system fills it when the warehouse has exactly one assigned user. If it is empty, select a Stock User.
 5. Click **Save**.
