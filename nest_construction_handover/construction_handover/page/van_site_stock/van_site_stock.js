@@ -14,7 +14,7 @@
 frappe.pages['van-site-stock'].on_page_load = function(wrapper) {
 	var page = frappe.ui.make_app_page({ parent: wrapper, title: __('Van & Site Stock'), single_column: true });
 
-	var BUILD_MARKER = 'v0.3.0-2026-11-19-no-signal';
+	var BUILD_MARKER = 'v0.4.1-2026-12-09-stock-count';
 	console.log('Van & Site Stock loaded:', BUILD_MARKER);
 
 	[
@@ -29,6 +29,11 @@ frappe.pages['van-site-stock'].on_page_load = function(wrapper) {
 		document.head.appendChild(link);
 	});
 
+	// The Stock Count screens: public/js/nch_count.bundle.js.
+	if (window.nch_count_use) {
+		nch_count_use({ esc: ch_esc, icon: ch_icon, call: ch_call, no_signal: ch_no_signal, lost: ch_lost });
+		Object.assign(ChStock.prototype, nch_count_screens);
+	}
 	wrapper.chStock = new ChStock(page);
 };
 
@@ -588,6 +593,7 @@ class ChStock {
 		var snap = ch_load('snap', null);
 		if (this.all && snap && snap.bootstrap) this.all.sorting = snap.bootstrap.sorting || [];
 		this.paint_strip();
+		if (this.count_flush) this.count_flush();
 		if (this.screen === 'home') {
 			this.paint_waiting();
 			this.refresh_inbox();
@@ -715,6 +721,7 @@ class ChStock {
 		else if (where === 'stock') this.my_stock();
 		else if (where === 'find') this.find();
 		else if (where === 'recent') this.recent();
+		else if (where === 'count') this.count_list();
 		else if (where === 'sorting') this.sorting_list();
 		else if (where === 'returns') this.returns_list();
 		else if (where === 'po-request' || where === 'po-approvals') window.location.href = '/' + where;
@@ -949,6 +956,10 @@ class ChStock {
 		var mark = { store: 'warehouse', van: 'van', site: 'hard-hat' }[kind];
 
 		var tiles = [];
+		var counts = (this.all && this.all.counts) || [];
+		if (counts.length) {
+			tiles.push(this.tile('count', 'list-checks', __('Stock count'), counts.length === 1 ? __('{0} is waiting for your count', [counts[0].warehouse]) : __('{0} counts are waiting for you', [counts.length])));
+		}
 		if (kind === 'store') {
 			tiles.push(this.tile('book', 'clipboard-text', __('Book stock to a project'), __('List what is going to a project')));
 			tiles.push(this.tile('send-van', 'truck', __('Send to a van'), __('Van stock: load a van from the store')));

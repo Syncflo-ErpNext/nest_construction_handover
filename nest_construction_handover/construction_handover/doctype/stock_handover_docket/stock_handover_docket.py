@@ -12,6 +12,8 @@ user, so nobody can tag a handover to the wrong job at a tailgate.
 import frappe
 from frappe.model.document import Document
 
+from nest_construction_handover.counts.places import check_not_frozen
+
 # (from role, to role) -> direction label. Anything else is "Other", which is
 # allowed but flagged: it means someone has wired up an unusual route.
 ROLE_FLOW = {
@@ -24,6 +26,9 @@ ROLE_FLOW = {
 
 class StockHandoverDocket(Document):
 	def validate(self):
+		if self.is_new():
+			# Nothing may be sent to or from a warehouse that is being counted.
+			check_not_frozen([self.from_warehouse, self.to_warehouse])
 		self.set_direction()
 		self.set_project_and_site()
 		self.default_received_quantities()
