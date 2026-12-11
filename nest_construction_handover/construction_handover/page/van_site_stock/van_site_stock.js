@@ -14,7 +14,7 @@
 frappe.pages['van-site-stock'].on_page_load = function(wrapper) {
 	var page = frappe.ui.make_app_page({ parent: wrapper, title: __('Van & Site Stock'), single_column: true });
 
-	var BUILD_MARKER = 'v0.4.1-2026-12-09-stock-count';
+	var BUILD_MARKER = 'v0.4.2-2026-12-11-settings-cog';
 	console.log('Van & Site Stock loaded:', BUILD_MARKER);
 
 	[
@@ -990,6 +990,8 @@ class ChStock {
 			'    <div class="ch-hero-title">' + ch_esc(here) + '</div>',
 			'    <div class="ch-hero-sub">' + ch_esc(ctx.full_name) + ' · ' + ch_esc(role) + '</div>',
 			'  </div>',
+			// Settings (nest_home's screen): what each person can set, e.g. pop-ups on this phone.
+			(frappe.boot.versions || {}).nest_home ? '  <button class="ch-hero-home ch-hero-cog" data-settings="1" aria-label="' + __('Settings') + '">' + ch_icon('gear-six') + '</button>' : '',
 			// One tap back to the desk, from the store, a van or a site.
 			'  <button class="ch-hero-home" data-desk="1">' + ch_icon('house') + __('Home') + '</button>',
 			'</div>',
@@ -1010,6 +1012,7 @@ class ChStock {
 
 		this.$root.find('[data-go]').on('click', (e) => this.go($(e.currentTarget).attr('data-go')));
 		this.$root.find('[data-desk]').on('click', () => frappe.set_route((frappe.boot.versions || {}).nest_home ? 'nest-home' : ''));
+		this.$root.find('[data-settings]').on('click', () => { window.location.href = '/settings'; });
 		this.bind_scan((term) => this.home_scan(term));
 		this.paint_inbox();
 		this.refresh_inbox();

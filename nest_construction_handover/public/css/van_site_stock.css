@@ -969,6 +969,15 @@
 	font-size: 18px;
 }
 
+/* The Settings cog: icon only, sitting just left of Home. */
+.ch-hero-cog {
+	padding: 8px 10px;
+}
+
+.ch-hero-cog + .ch-hero-home {
+	margin-left: 0;
+}
+
 /* No signal: the strip across the top of the field screen. It sits outside .ch-root,
  * so it carries its own colours; colour is not the only signal, the words say it. */
 .ch-strip {
